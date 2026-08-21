@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+# Local bill data & stored screenshots — keep out of git.
+data/bills.json
+data/bills.json.*
+data/images/

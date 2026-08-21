@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f1220" />
+    <title>配置 iPhone 背面双击自动记账</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      .guide { line-height: 1.7; }
+      .guide h2 { font-size: 16px; margin: 26px 0 8px; }
+      .guide ol { padding-left: 20px; }
+      .guide li { margin: 7px 0; }
+      .guide code {
+        background: var(--card-2); padding: 1px 6px; border-radius: 5px;
+        font-size: 12.5px; word-break: break-all;
+      }
+      .step {
+        background: var(--card); border: 1px solid var(--line);
+        border-radius: 14px; padding: 14px 16px; margin: 12px 0;
+      }
+      .step h3 { margin: 0 0 6px; font-size: 14.5px; }
+      .badge { display: inline-block; background: var(--accent); color: #1a1200;
+        font-weight: 700; border-radius: 999px; padding: 1px 9px; font-size: 12px; margin-right: 6px; }
+      .note { color: var(--muted); font-size: 12.5px; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+      td, th { border: 1px solid var(--line); padding: 7px 9px; text-align: left; }
+      th { background: var(--card-2); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap guide">
+      <header class="top">
+        <div class="logo">📱</div>
+        <div>
+          <h1>背面双击自动记账</h1>
+          <p>iPhone 背面轻点两下 → 截屏 → 上传识别</p>
+        </div>
+      </header>
+
+      <p>原理：iPhone 的<strong>「背面轻点」</strong>（辅助功能）可以在轻点两下时运行一个<strong>快捷指令</strong>。
+        我们让这个快捷指令自动截屏，并把截图 POST 到本记账服务，服务器用 AI 识别账单后自动记录。
+        全程无需打开任何 App。</p>
+
+      <div class="step note">
+        需要 iPhone 8 或更新机型、iOS 14 以上。手机与运行本服务的电脑需在同一局域网，
+        或把服务部署到一台手机能访问的公网地址。
+      </div>
+
+      <h2>第一步 · 新建快捷指令</h2>
+      <div class="step">
+        <h3><span class="badge">1</span>打开「快捷指令」App → 右上角「+」新建</h3>
+        <p>依次添加以下 4 个操作（在搜索框搜关键词即可找到）：</p>
+        <ol>
+          <li><strong>拍摄屏幕快照</strong>（Take Screenshot）— 截取当前屏幕。</li>
+          <li><strong>获取 URL 内容</strong>（Get Contents of URL）— 见下方配置。</li>
+          <li><strong>从输入获取词典值</strong>（Get Dictionary Value）— 键填 <code>summary</code>。</li>
+          <li><strong>显示通知</strong>（Show Notification）— 内容选上一步的「词典值」。</li>
+        </ol>
+      </div>
+
+      <h2>第二步 · 配置「获取 URL 内容」</h2>
+      <div class="step">
+        <table>
+          <tr><th>字段</th><th>值</th></tr>
+          <tr><td>URL</td><td><code>http://电脑IP:3000/api/bills/analyze?source=backtap</code></td></tr>
+          <tr><td>方法 Method</td><td><code>POST</code></td></tr>
+          <tr><td>请求体 Request Body</td><td>表单 <code>Form</code></td></tr>
+          <tr><td>表单字段</td><td>类型选 <strong>文件 File</strong>，键名 <code>screenshot</code>，值选变量「屏幕快照」</td></tr>
+        </table>
+        <p class="note">电脑 IP 是运行本服务那台机器的局域网地址，例如 <code>192.168.1.20</code>。
+          服务启动时终端也会打印上报接口地址。服务器同时接受原始图片正文和 JSON base64，所以
+          你也可以把请求体设为「文件」直接传截图。</p>
+      </div>
+
+      <h2>第三步 · 绑定到背面双击</h2>
+      <div class="step">
+        <h3><span class="badge">2</span>把快捷指令命名为「记账」</h3>
+        <ol>
+          <li>打开 <strong>设置 → 辅助功能 → 触控 → 轻点背面</strong>
+            （Settings → Accessibility → Touch → Back Tap）。</li>
+          <li>选择 <strong>轻点两下</strong>（Double Tap）。</li>
+          <li>在列表底部「快捷指令」区域，选中刚建好的 <strong>「记账」</strong>。</li>
+        </ol>
+      </div>
+
+      <h2>大功告成 🎉</h2>
+      <p>之后在任意支付成功页 / 订单 / 小票界面，<strong>轻点手机背面两下</strong>，
+        几秒后会弹出通知「已记录：商家 金额（类别）」，同时这条账单就出现在
+        <a class="help" href="/">账单列表</a>里了。</p>
+
+      <div class="step note">
+        小贴士：第一次运行时 iOS 会询问是否允许该快捷指令截屏和访问网络，点允许即可。
+        如果没反应，检查手机和电脑是否在同一 Wi-Fi、URL 里的 IP 是否正确、电脑防火墙是否放行了 3000 端口。
+      </div>
+
+      <p style="margin-top:24px"><a class="help" href="/">← 返回账单列表</a></p>
+    </div>
+  </body>
+</html>
