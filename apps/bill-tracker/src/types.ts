@@ -25,11 +25,21 @@ export interface BillAnalysis {
   confidence: number;
 }
 
+/**
+ * Lifecycle of a record:
+ * - "pending": analyzed but not yet confirmed by the user (a draft order).
+ * - "confirmed": user reviewed and saved it; counts toward totals/stats.
+ */
+export type BillStatus = "pending" | "confirmed";
+
 /** A persisted bill record. */
 export interface Bill extends BillAnalysis {
   id: string;
+  status: BillStatus;
   /** When the record was created (ISO timestamp). */
   createdAt: string;
+  /** When the user confirmed it (ISO timestamp), if confirmed. */
+  confirmedAt?: string;
   /** How the screenshot arrived: "backtap" | "upload" | "api". */
   source: string;
   /** Relative URL to the stored screenshot thumbnail, if kept. */

@@ -92,6 +92,7 @@ app.post("/api/bills/analyze", upload.any(), async (req: Request, res: Response)
     const imageUrl = saveImage(img.buf, img.media, id);
     const bill: Bill = {
       id,
+      status: "pending", // draft — user confirms before it counts
       createdAt: new Date().toISOString(),
       source,
       imageUrl,
@@ -99,11 +100,13 @@ app.post("/api/bills/analyze", upload.any(), async (req: Request, res: Response)
     };
     addBill(bill);
 
-    // Shortcuts shows the JSON; give it a friendly summary field too.
+    // The Shortcut opens this to let the user review & confirm the order.
+    const confirmUrl = `${req.protocol}://${req.get("host")}/confirm.html?id=${id}`;
     const amount = analysis.total != null ? `${analysis.currency || ""}${analysis.total}` : "未识别金额";
     res.json({
       ok: true,
-      summary: `已记录：${analysis.merchant || "未知商家"} ${amount}（${analysis.category}）`,
+      summary: `识别到：${analysis.merchant || "未知商家"} ${amount}（${analysis.category}），点开确认`,
+      confirmUrl,
       bill,
     });
   } catch (err: any) {
@@ -113,8 +116,12 @@ app.post("/api/bills/analyze", upload.any(), async (req: Request, res: Response)
   }
 });
 
-app.get("/api/bills", (_req, res) => {
-  res.json({ bills: listBills() });
+// List bills. Defaults to confirmed; ?status=pending|confirmed|all to filter.
+app.get("/api/bills", (req, res) => {
+  const status = (req.query.status as string) || "confirmed";
+  const all = listBills();
+  const bills = status === "all" ? all : all.filter((b) => b.status === status);
+  res.json({ bills, pendingCount: all.filter((b) => b.status === "pending").length });
 });
 
 app.get("/api/bills/:id", (req, res) => {
@@ -123,23 +130,44 @@ app.get("/api/bills/:id", (req, res) => {
   res.json({ bill });
 });
 
-// Manual correction of extracted fields.
-app.patch("/api/bills/:id", (req, res) => {
-  const allowed = ["merchant", "total", "currency", "date", "category", "paymentMethod", "note"];
+const EDITABLE = ["merchant", "total", "currency", "date", "category", "paymentMethod", "note"];
+
+function pickEdits(body: any): Partial<Bill> {
   const patch: Record<string, unknown> = {};
-  for (const k of allowed) if (k in (req.body || {})) patch[k] = (req.body as any)[k];
-  const updated = updateBill(req.params.id, patch as Partial<Bill>);
+  for (const k of EDITABLE) if (k in (body || {})) patch[k] = body[k];
+  if (typeof patch.total === "string") {
+    const n = parseFloat((patch.total as string).replace(/[^0-9.\-]/g, ""));
+    patch.total = Number.isFinite(n) ? n : null;
+  }
+  return patch as Partial<Bill>;
+}
+
+// Manual correction of extracted fields (does not change status).
+app.patch("/api/bills/:id", (req, res) => {
+  const updated = updateBill(req.params.id, pickEdits(req.body));
   if (!updated) return res.status(404).json({ error: "未找到" });
   res.json({ bill: updated });
+});
+
+// Confirm a draft: apply any last edits and mark it confirmed (counts in stats).
+app.post("/api/bills/:id/confirm", (req, res) => {
+  const patch = pickEdits(req.body);
+  const updated = updateBill(req.params.id, {
+    ...patch,
+    status: "confirmed",
+    confirmedAt: new Date().toISOString(),
+  });
+  if (!updated) return res.status(404).json({ error: "未找到" });
+  res.json({ ok: true, bill: updated });
 });
 
 app.delete("/api/bills/:id", (req, res) => {
   res.json({ ok: deleteBill(req.params.id) });
 });
 
-// Aggregate stats for the dashboard.
+// Aggregate stats for the dashboard (confirmed bills only).
 app.get("/api/stats", (_req, res) => {
-  const bills = listBills();
+  const bills = listBills().filter((b) => b.status === "confirmed");
   const byCategory: Record<string, number> = {};
   const byMonth: Record<string, number> = {};
   let total = 0;

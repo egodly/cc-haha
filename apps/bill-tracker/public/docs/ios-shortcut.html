@@ -53,10 +53,15 @@
         <p>依次添加以下 4 个操作（在搜索框搜关键词即可找到）：</p>
         <ol>
           <li><strong>拍摄屏幕快照</strong>（Take Screenshot）— 截取当前屏幕。</li>
-          <li><strong>获取 URL 内容</strong>（Get Contents of URL）— 见下方配置。</li>
-          <li><strong>从输入获取词典值</strong>（Get Dictionary Value）— 键填 <code>summary</code>。</li>
-          <li><strong>显示通知</strong>（Show Notification）— 内容选上一步的「词典值」。</li>
+          <li><strong>获取 URL 内容</strong>（Get Contents of URL）— 见下方配置，上传截图。</li>
+          <li><strong>从输入获取词典值</strong>（Get Dictionary Value）— 键填 <code>confirmUrl</code>。
+            服务器识别后会返回这条账单的确认页地址。</li>
+          <li><strong>打开 URL</strong>（Open URLs）— 打开上一步的「词典值」，
+            自动跳到<strong>确认页</strong>核对金额/类别，点「确认保存」即入账。</li>
         </ol>
+        <p class="note">这样「背面双击 → 截屏 → 识别 → 自动弹出确认页」一气呵成。
+          如果你更想先收个通知再决定，可把第 4 步换成「显示通知」，键改用 <code>summary</code>；
+          之后在 App 列表顶部的「待确认」卡片里再点开确认也可以。</p>
       </div>
 
       <h2>第二步 · 配置「获取 URL 内容」</h2>

@@ -24,14 +24,35 @@ function money(n, currency) {
 }
 
 async function load() {
-  const [statsRes, billsRes] = await Promise.all([
+  const [statsRes, billsRes, pendingRes] = await Promise.all([
     fetch("/api/stats").then((r) => r.json()),
     fetch("/api/bills").then((r) => r.json()),
+    fetch("/api/bills?status=pending").then((r) => r.json()),
   ]);
   allBills = billsRes.bills || [];
   renderSummary(statsRes);
+  renderPending(pendingRes.bills || []);
   renderChips();
   renderList();
+}
+
+function renderPending(pending) {
+  const box = $("pending");
+  if (!pending.length) {
+    box.innerHTML = "";
+    return;
+  }
+  box.innerHTML = pending
+    .map((b) => {
+      const sym = { CNY: "¥", USD: "$", EUR: "€", GBP: "£", JPY: "¥", HKD: "HK$" }[b.currency] || "";
+      const amt = b.total != null ? `${sym}${b.total}` : "待填金额";
+      return `<a class="pending-card" href="/confirm.html?id=${b.id}">
+        <span class="dot"></span>
+        <span class="pc-body"><b>${escapeHtml(b.merchant || "未知商家")}</b><small>${amt} · ${b.category} · 待确认</small></span>
+        <span class="pc-go">去确认 ›</span>
+      </a>`;
+    })
+    .join("");
 }
 
 function renderSummary(stats) {
@@ -127,8 +148,8 @@ async function upload(file) {
     const res = await fetch("/api/bills/analyze?source=upload", { method: "POST", body: fd });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "识别失败");
-    toast(data.summary || "已记录");
-    load();
+    // Go straight to the confirmation screen to review before saving.
+    location.href = `/confirm.html?id=${data.bill.id}`;
   } catch (err) {
     toast(err.message, true);
   }
@@ -162,3 +183,7 @@ document.addEventListener("paste", (e) => {
 });
 
 load();
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}

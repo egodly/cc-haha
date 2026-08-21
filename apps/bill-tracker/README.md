@@ -2,12 +2,18 @@
 
 iPhone 背面轻点两下 → 自动截屏 → 上传到本服务 → Claude 视觉模型识别账单 → 自动记账。
 
-日常使用时你不需要打开任何 App：在支付成功页 / 订单 / 小票界面 **轻点手机背面两下**，
-几秒后就会收到「已记录」通知，账单自动出现在网页列表里。
+在支付成功页 / 订单 / 小票界面 **轻点手机背面两下**，App 会自动弹出<strong>确认页</strong>——
+核对 AI 识别出的商家 / 金额 / 类别，点「确认保存」才真正记入账单。可「添加到主屏幕」当原生 App 一样用（PWA）。
 
 <p align="center">
-  <b>截屏</b> → <b>上传</b> → <b>AI 识别商家/金额/类别/日期</b> → <b>入库 + 统计</b>
+  <b>截屏</b> → <b>上传</b> → <b>AI 识别</b> → <b>确认订单</b> → <b>入库 + 统计</b>
 </p>
+
+## 为什么是 H5 / PWA，而不是原生 App
+
+iPhone 的「背面双击」只能触发『快捷指令』，无法直接唤起自定义原生 App 的页面；而原生 iOS App 需要
+Mac + Xcode + 苹果开发者账号才能构建上架。本方案用 **快捷指令截图上传 + H5 确认页** 打通全流程，
+并把网页做成 **PWA**（可添加到主屏幕、有图标、全屏运行），体验接近原生 App，且开箱即用、无需上架。
 
 ## 它是怎么工作的
 
@@ -25,10 +31,11 @@ iPhone 背面双击 (辅助功能)
                      网页仪表盘（累计支出 / 分类占比 / 明细）
 ```
 
-- **前端**（`public/`）：移动端友好的仪表盘，展示累计支出、分类占比条形图、账单明细，
-  并支持拖拽 / 粘贴 / 点选上传截图用于测试。
+- **前端**（`public/`）：移动端友好的仪表盘 + 确认页 + PWA。仪表盘展示累计支出、分类占比条形图、
+  账单明细，顶部高亮「待确认」草稿；确认页（`confirm.html`）用于核对并保存。支持拖拽 / 粘贴 / 点选上传截图。
 - **后端**（`src/`）：Express 服务，接收截图（支持表单文件、原始图片正文、JSON base64 三种上传方式），
-  调用 Claude 视觉模型提取 `商家 / 金额 / 货币 / 日期 / 类别 / 支付方式 / 明细`，存入 JSON 文件。
+  调用 Claude 视觉模型提取 `商家 / 金额 / 货币 / 日期 / 类别 / 支付方式 / 明细`，先存为
+  **待确认草稿**，用户确认后才计入统计。数据存入 JSON 文件。
 - **iOS 快捷指令**：把「背面双击」绑定到一个截屏并上传的快捷指令。配置指南见
   [`public/docs/ios-shortcut.html`](public/docs/ios-shortcut.html)（服务启动后访问 `/docs/ios-shortcut.html`）。
 
@@ -59,12 +66,13 @@ POST http://<你的电脑IP>:3000/api/bills/analyze?source=backtap
 
 | 方法 & 路径 | 说明 |
 | --- | --- |
-| `POST /api/bills/analyze` | 上传截图并识别记账。支持 multipart 文件字段、`Content-Type: image/*` 原始正文、或 JSON `{ "image": "<base64 或 data URI>" }`。返回 `{ ok, summary, bill }`。 |
-| `GET /api/bills` | 列出全部账单（按时间倒序）。 |
+| `POST /api/bills/analyze` | 上传截图并识别，存为**待确认草稿**。支持 multipart 文件字段、`Content-Type: image/*` 原始正文、或 JSON `{ "image": "<base64 或 data URI>" }`。返回 `{ ok, summary, confirmUrl, bill }`，`confirmUrl` 为确认页地址。 |
+| `POST /api/bills/:id/confirm` | 确认草稿：可带上修正后的字段，标记为已确认并计入统计。 |
+| `GET /api/bills` | 列出账单，默认只返回已确认；`?status=pending\|confirmed\|all` 过滤。响应含 `pendingCount`。 |
 | `GET /api/bills/:id` | 单条账单。 |
-| `PATCH /api/bills/:id` | 修正字段（`merchant/total/currency/date/category/paymentMethod/note`）。 |
+| `PATCH /api/bills/:id` | 修正字段（`merchant/total/currency/date/category/paymentMethod/note`），不改变状态。 |
 | `DELETE /api/bills/:id` | 删除一条账单及其截图。 |
-| `GET /api/stats` | 汇总：总笔数、总金额、分类金额、按月金额。 |
+| `GET /api/stats` | 汇总（仅已确认）：总笔数、总金额、分类金额、按月金额。 |
 
 `?source=` 用于标记来源（`backtap` / `upload` / `api`），仅作记录。
 
