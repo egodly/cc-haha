@@ -57,7 +57,7 @@ function getClient(): Anthropic {
 }
 
 /** Pull the first balanced JSON object out of a model response. */
-function extractJson(text: string): unknown {
+export function extractJson(text: string): unknown {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fenced ? fenced[1] : text;
   const start = candidate.indexOf("{");
@@ -74,7 +74,7 @@ function extractJson(text: string): unknown {
   throw new Error("模型返回的 JSON 不完整");
 }
 
-function coerce(raw: any): BillAnalysis {
+export function coerce(raw: any): BillAnalysis {
   const num = (v: unknown): number | null => {
     if (typeof v === "number" && Number.isFinite(v)) return v;
     if (typeof v === "string") {
