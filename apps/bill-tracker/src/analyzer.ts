@@ -8,14 +8,20 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { CATEGORIES, type BillAnalysis } from "./types.js";
 
-type Provider = "anthropic" | "openai";
-const PROVIDER: Provider = process.env.BILL_PROVIDER === "openai" ? "openai" : "anthropic";
+type Provider = "anthropic" | "openai" | "mock";
+const PROVIDER: Provider =
+  process.env.BILL_PROVIDER === "openai"
+    ? "openai"
+    : process.env.BILL_PROVIDER === "mock"
+      ? "mock"
+      : "anthropic";
 
 // Anthropic model (only used when PROVIDER === "anthropic").
 const MODEL = process.env.BILL_MODEL || "claude-opus-5";
 
 /** Whether the selected provider has the credentials it needs to run. */
 export function hasCredentials(): boolean {
+  if (PROVIDER === "mock") return true; // no network, no key
   if (PROVIDER === "openai") return !!(process.env.LLM_API_KEY && process.env.LLM_BASE_URL && process.env.LLM_MODEL);
   return !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 }
@@ -214,11 +220,35 @@ async function callOpenAICompatible(image: Buffer, media: MediaType): Promise<st
   return typeof content === "string" ? content : "";
 }
 
+// A rotating set of plausible sample bills for offline demos.
+const MOCK_BILLS: BillAnalysis[] = [
+  { merchant: "瑞幸咖啡", total: 19.9, currency: "CNY", date: null, category: "餐饮",
+    paymentMethod: "微信支付", items: [{ name: "生椰拿铁", quantity: 1, amount: 19.9 }], note: "示例数据（Mock 模式）", confidence: 0.95 },
+  { merchant: "美团外卖", total: 38.5, currency: "CNY", date: null, category: "餐饮",
+    paymentMethod: "支付宝", items: [{ name: "黄焖鸡米饭", quantity: 1, amount: 32 }, { name: "配送费", amount: 6.5 }], note: "示例数据（Mock 模式）", confidence: 0.93 },
+  { merchant: "滴滴出行", total: 24, currency: "CNY", date: null, category: "交通",
+    paymentMethod: "微信支付", items: [], note: "示例数据（Mock 模式）", confidence: 0.9 },
+  { merchant: "京东", total: 199, currency: "CNY", date: null, category: "购物",
+    paymentMethod: "信用卡", items: [{ name: "无线鼠标", quantity: 1, amount: 199 }], note: "示例数据（Mock 模式）", confidence: 0.92 },
+  { merchant: "中国移动", total: 88, currency: "CNY", date: null, category: "话费网络",
+    paymentMethod: "支付宝", items: [], note: "示例数据（Mock 模式）", confidence: 0.88 },
+];
+let mockIndex = 0;
+
+/** Offline demo backend: returns a rotating sample bill, no network / no key. */
+function mockAnalysis(): BillAnalysis {
+  const base = MOCK_BILLS[mockIndex % MOCK_BILLS.length];
+  mockIndex++;
+  // Today's date so it lands in the current month's stats.
+  return { ...base, date: new Date().toISOString().slice(0, 10) };
+}
+
 /** Analyze a screenshot buffer and return structured bill data. */
 export async function analyzeBill(
   image: Buffer,
   mediaType?: MediaType,
 ): Promise<BillAnalysis> {
+  if (PROVIDER === "mock") return mockAnalysis();
   const media = mediaType ?? detectMediaType(image);
   const text =
     PROVIDER === "openai"

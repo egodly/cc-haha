@@ -184,8 +184,14 @@ app.use("/images", express.static(IMAGE_DIR));
 app.use(express.static(PUBLIC_DIR));
 
 app.listen(PORT, () => {
-  const provider = process.env.BILL_PROVIDER === "openai" ? "OpenAI 兼容" : "Anthropic (Claude)";
-  const model = process.env.BILL_PROVIDER === "openai" ? process.env.LLM_MODEL || "(未设置 LLM_MODEL)" : process.env.BILL_MODEL || "claude-opus-5";
+  const provider =
+    process.env.BILL_PROVIDER === "openai" ? "OpenAI 兼容"
+    : process.env.BILL_PROVIDER === "mock" ? "Mock 离线演示"
+    : "Anthropic (Claude)";
+  const model =
+    process.env.BILL_PROVIDER === "openai" ? process.env.LLM_MODEL || "(未设置 LLM_MODEL)"
+    : process.env.BILL_PROVIDER === "mock" ? "内置示例数据"
+    : process.env.BILL_MODEL || "claude-opus-5";
   console.log(`\n  账单助手已启动  http://localhost:${PORT}`);
   console.log(`  视觉供应商:    ${provider} · 模型 ${model}`);
   console.log(`  凭证状态:      ${hasCredentials() ? "已配置" : "未配置（分析接口会返回 503）"}`);
