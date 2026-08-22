@@ -4,6 +4,7 @@ import "dotenv/config";
 import express, { type Request, type Response } from "express";
 import multer from "multer";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -14,7 +15,20 @@ import type { Bill } from "./types.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(here, "..", "public");
 const PORT = Number(process.env.PORT || 3000);
+// Bind to all interfaces so the phone on the same Wi-Fi can reach it (not just localhost).
+const HOST = process.env.HOST || "0.0.0.0";
 const MAX_BYTES = 15 * 1024 * 1024; // 15MB, matches Claude's request cap headroom
+
+/** All non-internal IPv4 addresses — what the phone should point the Shortcut at. */
+function lanAddresses(): string[] {
+  const out: string[] = [];
+  for (const ifaces of Object.values(os.networkInterfaces())) {
+    for (const i of ifaces || []) {
+      if (i.family === "IPv4" && !i.internal) out.push(i.address);
+    }
+  }
+  return out;
+}
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES } });
@@ -185,7 +199,7 @@ app.get("/api/stats", (_req, res) => {
 app.use("/images", express.static(IMAGE_DIR));
 app.use(express.static(PUBLIC_DIR));
 
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
   const provider =
     process.env.BILL_PROVIDER === "openai" ? "OpenAI 兼容"
     : process.env.BILL_PROVIDER === "mock" ? "Mock 离线演示"
@@ -194,8 +208,16 @@ app.listen(PORT, () => {
     process.env.BILL_PROVIDER === "openai" ? process.env.LLM_MODEL || "(未设置 LLM_MODEL)"
     : process.env.BILL_PROVIDER === "mock" ? "内置示例数据"
     : process.env.BILL_MODEL || "claude-opus-5";
-  console.log(`\n  账单助手已启动  http://localhost:${PORT}`);
+  const ips = lanAddresses();
+  console.log(`\n  账单助手已启动`);
+  console.log(`  本机访问:      http://localhost:${PORT}`);
+  if (ips.length) {
+    console.log(`  手机访问(同一 Wi-Fi):`);
+    for (const ip of ips) console.log(`                 http://${ip}:${PORT}`);
+    console.log(`  快捷指令里填:  POST http://${ips[0]}:${PORT}/api/bills/analyze?source=backtap`);
+  } else {
+    console.log(`  (未检测到局域网 IP，请确认已连上 Wi-Fi)`);
+  }
   console.log(`  视觉供应商:    ${provider} · 模型 ${model}`);
-  console.log(`  凭证状态:      ${hasCredentials() ? "已配置" : "未配置（分析接口会返回 503）"}`);
-  console.log(`  截图上报接口:  POST http://<你的IP>:${PORT}/api/bills/analyze?source=backtap\n`);
+  console.log(`  凭证状态:      ${hasCredentials() ? "已配置" : "未配置（分析接口会返回 503）"}\n`);
 });
