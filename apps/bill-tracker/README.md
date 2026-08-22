@@ -39,29 +39,42 @@ iPhone 背面双击 (辅助功能)
 - **iOS 快捷指令**：把「背面双击」绑定到一个截屏并上传的快捷指令。配置指南见
   [`public/docs/ios-shortcut.html`](public/docs/ios-shortcut.html)（服务启动后访问 `/docs/ios-shortcut.html`）。
 
-## 快速开始
+## 本地运行
+
+前置：安装 [Node.js](https://nodejs.org) 18 以上（推荐 20/22），会自带 `npm`。
 
 ```bash
+# 拿到代码（若还没 clone）
+git clone https://github.com/egodly/cc-haha.git
+cd cc-haha
+git checkout claude/iphone-double-tap-bill-app-78qlg9
+
 cd apps/bill-tracker
-cp .env.example .env        # 填入 ANTHROPIC_API_KEY
 npm install
-npm start                   # 用 tsx 直接运行 TypeScript
 ```
 
-打开 <http://localhost:3000>。拖入或粘贴一张账单截图即可看到识别与入库效果。
-
-> 未配置 `ANTHROPIC_API_KEY` 时，页面和列表照常可用，但 `/api/bills/analyze` 会返回 503。
-
-### 离线演示（无需 key / 不联网）
-
-想先体验完整流程、或所在网络无法访问模型接口，用 **Mock 模式**：
+**最快体验（离线 Mock，无需 key、不联网）——先跑这个确认能用：**
 
 ```bash
-BILL_PROVIDER=mock npm start
+cp .env.example .env     # 打开 .env，把第一行改成 BILL_PROVIDER=mock
+npm start
 ```
 
-此时上传任意图片都会返回一条内置示例账单（瑞幸 / 美团 / 滴滴 / 京东 / 中国移动 轮流出现），
-照样跳到确认页、可编辑、确认入库、计入统计——用来演示 UI 和跑通「上传 → 确认 → 记账」再合适不过。
+打开 <http://localhost:3000>，拖入 / 粘贴任意图片，就会走「上传 → 确认页 → 入库」全流程
+（Mock 会轮流给出瑞幸 / 美团 / 滴滴 / 京东 / 中国移动 的示例账单）。
+
+**真机识别：** 在 `.env` 里改用 Claude 或某个免费视觉接口即可（见下）。改完重启 `npm start`。
+
+> `.env` 会被自动加载（内置 dotenv），所以配置只需写进 `.env`，不用在命令行手动设环境变量——
+> Windows / macOS / Linux 都一样。`.env` 已被 gitignore，不会提交。
+
+三种供应商，改 `.env` 里的 `BILL_PROVIDER` 切换：
+
+| 值 | 说明 | 需要什么 |
+| --- | --- | --- |
+| `mock` | 离线演示，返回内置示例账单 | 无 |
+| `anthropic` | Claude 官方 | `ANTHROPIC_API_KEY` |
+| `openai` | 任意 OpenAI 兼容接口（多有免费额度） | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` |
 
 ### 换用免费视觉模型（可选，推荐测试用）
 

@@ -1,4 +1,6 @@
 // Bill Tracker server: receives screenshots, analyzes them with Claude, records bills.
+// Load .env first so env vars are set before analyzer reads them at import time.
+import "dotenv/config";
 import express, { type Request, type Response } from "express";
 import multer from "multer";
 import fs from "node:fs";
