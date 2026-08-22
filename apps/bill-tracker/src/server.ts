@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { analyzeBill, detectMediaType, mediaTypeFromExt } from "./analyzer.js";
+import { analyzeBill, detectMediaType, mediaTypeFromExt, hasCredentials, credentialHint } from "./analyzer.js";
 import { addBill, deleteBill, getBill, listBills, updateBill, IMAGE_DIR } from "./store.js";
 import type { Bill } from "./types.js";
 
@@ -79,10 +79,8 @@ app.post("/api/bills/analyze", upload.any(), async (req: Request, res: Response)
     if (!img) {
       return res.status(400).json({ error: "没有收到图片。请通过表单文件、原始图片正文或 JSON base64 上传。" });
     }
-    if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
-      return res
-        .status(503)
-        .json({ error: "服务器未配置 ANTHROPIC_API_KEY，无法调用视觉模型。请设置后重试。" });
+    if (!hasCredentials()) {
+      return res.status(503).json({ error: `${credentialHint()}请设置后重试。` });
     }
 
     const source = (req.query.source as string) || (req.body?.source as string) || "api";
@@ -186,8 +184,10 @@ app.use("/images", express.static(IMAGE_DIR));
 app.use(express.static(PUBLIC_DIR));
 
 app.listen(PORT, () => {
-  const keyed = !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+  const provider = process.env.BILL_PROVIDER === "openai" ? "OpenAI 兼容" : "Anthropic (Claude)";
+  const model = process.env.BILL_PROVIDER === "openai" ? process.env.LLM_MODEL || "(未设置 LLM_MODEL)" : process.env.BILL_MODEL || "claude-opus-5";
   console.log(`\n  账单助手已启动  http://localhost:${PORT}`);
-  console.log(`  视觉模型密钥: ${keyed ? "已配置" : "未配置（分析接口会返回 503）"}`);
+  console.log(`  视觉供应商:    ${provider} · 模型 ${model}`);
+  console.log(`  凭证状态:      ${hasCredentials() ? "已配置" : "未配置（分析接口会返回 503）"}`);
   console.log(`  截图上报接口:  POST http://<你的IP>:${PORT}/api/bills/analyze?source=backtap\n`);
 });

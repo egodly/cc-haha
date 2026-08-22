@@ -52,6 +52,29 @@ npm start                   # 用 tsx 直接运行 TypeScript
 
 > 未配置 `ANTHROPIC_API_KEY` 时，页面和列表照常可用，但 `/api/bills/analyze` 会返回 503。
 
+### 换用免费视觉模型（可选，推荐测试用）
+
+默认走 Claude。想用**有免费额度**的接口测试（尤其中文账单，国产模型往往更准），
+把 `BILL_PROVIDER` 设为 `openai`，再填 OpenAI 兼容的三件套即可，一套代码适配全部：
+
+| 供应商 | `LLM_BASE_URL` | `LLM_MODEL` | 免费情况 |
+| --- | --- | --- | --- |
+| 智谱 GLM | `https://open.bigmodel.cn/api/paas/v4` | `glm-4v-flash` | 该模型完全免费，中文强 |
+| 通义千问 Qwen | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-vl-max` | 有免费额度，中文强 |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | `Qwen/Qwen2.5-VL-7B-Instruct` | 注册送额度 |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.0-flash` | 免费额度大方 |
+| Groq | `https://api.groq.com/openai/v1` | `llama-3.2-11b-vision-preview` | 免费、极快 |
+| OpenRouter | `https://openrouter.ai/api/v1` | `qwen/qwen-2-vl-7b-instruct:free` | `:free` 免费模型 |
+
+```bash
+BILL_PROVIDER=openai
+LLM_BASE_URL=https://open.bigmodel.cn/api/paas/v4
+LLM_API_KEY=你的key
+LLM_MODEL=glm-4v-flash
+```
+
+完整清单见 `.env.example`。
+
 ### 让 iPhone 能访问
 
 手机与电脑需在同一 Wi-Fi。服务启动时终端会打印上报接口地址，把其中的 IP 填进快捷指令：

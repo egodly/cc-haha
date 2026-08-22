@@ -1,9 +1,31 @@
-// Bill screenshot -> structured data, using Claude vision.
+// Bill screenshot -> structured data, using a vision model.
+//
+// Two backends, selected by BILL_PROVIDER:
+//   "anthropic" (default) — Claude via the official SDK (BILL_MODEL, default claude-opus-5)
+//   "openai"              — any OpenAI-compatible vision endpoint (Gemini / 智谱 GLM /
+//                           通义千问 Qwen / SiliconFlow / Groq / OpenRouter …), configured
+//                           with LLM_BASE_URL, LLM_API_KEY, LLM_MODEL. Great for free tiers.
 import Anthropic from "@anthropic-ai/sdk";
 import { CATEGORIES, type BillAnalysis } from "./types.js";
 
-// Default to the most capable model; override with BILL_MODEL if desired.
+type Provider = "anthropic" | "openai";
+const PROVIDER: Provider = process.env.BILL_PROVIDER === "openai" ? "openai" : "anthropic";
+
+// Anthropic model (only used when PROVIDER === "anthropic").
 const MODEL = process.env.BILL_MODEL || "claude-opus-5";
+
+/** Whether the selected provider has the credentials it needs to run. */
+export function hasCredentials(): boolean {
+  if (PROVIDER === "openai") return !!(process.env.LLM_API_KEY && process.env.LLM_BASE_URL && process.env.LLM_MODEL);
+  return !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+}
+
+/** Human-readable hint about what's missing, for error messages. */
+export function credentialHint(): string {
+  return PROVIDER === "openai"
+    ? "OpenAI 兼容模式需要设置 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL。"
+    : "服务器未配置 ANTHROPIC_API_KEY，无法调用视觉模型。";
+}
 
 type MediaType = Anthropic.Base64ImageSource["media_type"];
 
@@ -49,6 +71,8 @@ JSON 字段：
 - confidence: 0 到 1 之间的数字，表示这张截图确实是一笔账单/消费记录的把握程度。如果截图明显不是账单（比如聊天、桌面、网页），给一个低于 0.4 的值。
 
 金额一律用消费金额（实付/合计），不要用余额或积分。只返回 JSON。`;
+
+const USER_TEXT = "识别这张截图里的账单信息，按要求只返回 JSON。";
 
 let client: Anthropic | null = null;
 function getClient(): Anthropic {
@@ -118,12 +142,8 @@ export function coerce(raw: any): BillAnalysis {
   };
 }
 
-/** Analyze a screenshot buffer and return structured bill data. */
-export async function analyzeBill(
-  image: Buffer,
-  mediaType?: MediaType,
-): Promise<BillAnalysis> {
-  const media = mediaType ?? detectMediaType(image);
+/** Claude backend (official SDK). */
+async function callAnthropic(image: Buffer, media: MediaType): Promise<string> {
   const response = await getClient().messages.create({
     model: MODEL,
     max_tokens: 2048,
@@ -132,20 +152,77 @@ export async function analyzeBill(
       {
         role: "user",
         content: [
-          {
-            type: "image",
-            source: { type: "base64", media_type: media, data: image.toString("base64") },
-          },
-          { type: "text", text: "识别这张截图里的账单信息，按要求只返回 JSON。" },
+          { type: "image", source: { type: "base64", media_type: media, data: image.toString("base64") } },
+          { type: "text", text: USER_TEXT },
         ],
       },
     ],
   });
-
-  const text = response.content
+  return response.content
     .filter((b): b is Anthropic.TextBlock => b.type === "text")
     .map((b) => b.text)
     .join("\n");
+}
 
+/**
+ * OpenAI-compatible backend — works with any provider exposing the
+ * /chat/completions vision API (Gemini, 智谱 GLM, 通义千问, SiliconFlow,
+ * Groq, OpenRouter, …). Uses plain fetch so no extra SDK is needed.
+ */
+async function callOpenAICompatible(image: Buffer, media: MediaType): Promise<string> {
+  const base = (process.env.LLM_BASE_URL || "").replace(/\/$/, "");
+  const key = process.env.LLM_API_KEY;
+  const model = process.env.LLM_MODEL;
+  if (!base || !model) throw new Error(credentialHint());
+
+  const dataUrl = `data:${media};base64,${image.toString("base64")}`;
+  const res = await fetch(`${base}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(key ? { Authorization: `Bearer ${key}` } : {}),
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 2048,
+      temperature: 0,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        {
+          role: "user",
+          content: [
+            { type: "image_url", image_url: { url: dataUrl } },
+            { type: "text", text: USER_TEXT },
+          ],
+        },
+      ],
+    }),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    const err: any = new Error(`视觉接口报错 ${res.status}：${body.slice(0, 300)}`);
+    err.status = res.status;
+    throw err;
+  }
+  const data: any = await res.json();
+  const content = data?.choices?.[0]?.message?.content;
+  if (Array.isArray(content)) {
+    // Some providers return content as an array of parts.
+    return content.map((p: any) => (typeof p === "string" ? p : p?.text || "")).join("");
+  }
+  return typeof content === "string" ? content : "";
+}
+
+/** Analyze a screenshot buffer and return structured bill data. */
+export async function analyzeBill(
+  image: Buffer,
+  mediaType?: MediaType,
+): Promise<BillAnalysis> {
+  const media = mediaType ?? detectMediaType(image);
+  const text =
+    PROVIDER === "openai"
+      ? await callOpenAICompatible(image, media)
+      : await callAnthropic(image, media);
   return coerce(extractJson(text));
 }
