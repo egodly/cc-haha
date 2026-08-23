@@ -130,6 +130,18 @@ app.post("/api/bills/analyze", upload.any(), async (req: Request, res: Response)
   }
 });
 
+// Friendly guard: people often point the iOS "Open URL" (a GET) at the analyze
+// endpoint. Without this it would fall through to GET /api/bills/:id (id="analyze")
+// and return a confusing "未找到". Explain what to do instead.
+app.get("/api/bills/analyze", (_req, res) => {
+  res.status(405).json({
+    error:
+      "这个接口只接受 POST 上传截图，不能用浏览器/「打开 URL」直接访问。" +
+      "在快捷指令里请用「获取 URL 内容 / Get Contents of URL」：方法 POST，请求体 选 表单，" +
+      "加一个 文件 字段（名称 screenshot，值为「屏幕快照」），成功后再「打开 URL」跳转到返回的 confirmUrl。",
+  });
+});
+
 // List bills. Defaults to confirmed; ?status=pending|confirmed|all to filter.
 app.get("/api/bills", (req, res) => {
   const status = (req.query.status as string) || "confirmed";
