@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { analyzeBill, detectMediaType, mediaTypeFromExt, hasCredentials, credentialHint } from "./analyzer.js";
+import { analyzeBill, analyzeBillText, detectMediaType, mediaTypeFromExt, hasCredentials, credentialHint } from "./analyzer.js";
 import { addBill, deleteBill, getBill, listBills, updateBill, IMAGE_DIR } from "./store.js";
 import type { Bill } from "./types.js";
 
@@ -36,6 +36,8 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX
 // Raw image bodies (Shortcuts "Get Contents of URL" can POST the screenshot directly).
 app.use(express.raw({ type: ["image/*", "application/octet-stream"], limit: MAX_BYTES }));
 app.use(express.json({ limit: MAX_BYTES }));
+// Plain-text bodies (Shortcuts can POST OCR'd text directly).
+app.use(express.text({ type: ["text/*"], limit: MAX_BYTES }));
 
 const ext = (media: string) => (media === "image/jpeg" ? "jpg" : media.split("/")[1] || "png");
 
@@ -86,24 +88,39 @@ function extractImage(req: Request): { buf: Buffer; media: string } | null {
   return null;
 }
 
+/** Pull bill TEXT out of whichever way the client sent it (form field, JSON, or text body). */
+function extractText(req: Request): string | null {
+  const body = req.body as any;
+  // multipart form field `text`, or JSON { text }
+  if (body && typeof body === "object" && typeof body.text === "string" && body.text.trim()) {
+    return body.text.trim();
+  }
+  // raw text/plain body
+  if (typeof body === "string" && body.trim()) return body.trim();
+  return null;
+}
+
 // --- API ---------------------------------------------------------------
 
-// Analyze a screenshot and record the bill.
+// Analyze a screenshot OR text and record the bill.
 app.post("/api/bills/analyze", upload.any(), async (req: Request, res: Response) => {
   try {
     const img = extractImage(req);
-    if (!img) {
-      return res.status(400).json({ error: "没有收到图片。请通过表单文件、原始图片正文或 JSON base64 上传。" });
+    const text = img ? null : extractText(req);
+    if (!img && !text) {
+      return res.status(400).json({
+        error: "没有收到内容。请上传截图（表单文件 / 原始图片 / JSON base64），或提交文字（表单字段 text / JSON {text} / text 正文）。",
+      });
     }
     if (!hasCredentials()) {
       return res.status(503).json({ error: `${credentialHint()}请设置后重试。` });
     }
 
     const source = (req.query.source as string) || (req.body?.source as string) || "api";
-    const analysis = await analyzeBill(img.buf, img.media as any);
+    const analysis = img ? await analyzeBill(img.buf, img.media as any) : await analyzeBillText(text!);
 
     const id = crypto.randomUUID();
-    const imageUrl = saveImage(img.buf, img.media, id);
+    const imageUrl = img ? saveImage(img.buf, img.media, id) : undefined;
     const bill: Bill = {
       id,
       status: "pending", // draft — user confirms before it counts

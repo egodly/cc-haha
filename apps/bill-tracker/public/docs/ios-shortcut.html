@@ -89,6 +89,28 @@
         </ol>
       </div>
 
+      <h2>方式二 · 发文字（OCR）而不是图片</h2>
+      <div class="step">
+        <p>如果你更想先在手机上把截图<strong>识别成文字</strong>再上传（更省流量，也能用纯文本模型），
+          把快捷指令改成这样：</p>
+        <ol>
+          <li><strong>拍摄屏幕快照</strong>（Take Screenshot）。</li>
+          <li><strong>从图像提取文本</strong>（Extract Text from Image）— 输入选「屏幕快照」，得到「屏幕快照文本」。</li>
+          <li><strong>获取 URL 内容</strong>（Get Contents of URL）：
+            <ul>
+              <li>URL：<code>http://电脑IP:3000/api/bills/analyze?source=backtap</code>
+                （<strong>手打纯文本，别放变量</strong>）</li>
+              <li>方法：<code>POST</code></li>
+              <li>请求体：<code>JSON</code>，加一个字段 键 <code>text</code>，类型 文本，值选「屏幕快照文本」</li>
+            </ul>
+          </li>
+          <li><strong>从输入获取词典值</strong> 键 <code>confirmUrl</code> → <strong>打开 URL</strong>。</li>
+        </ol>
+        <p class="note">⚠️ 最常见的错误：把「提取的文字」误放进了 URL 栏，导致
+          <em>couldn't convert from Rich Text to URL</em>。记住：<strong>URL 栏永远只放你手打的网址；
+          文字放进 <code>text</code> 字段，图片放进 <code>screenshot</code> 字段</strong>。服务器图片、文字都收。</p>
+      </div>
+
       <h2>大功告成 🎉</h2>
       <p>之后在任意支付成功页 / 订单 / 小票界面，<strong>轻点手机背面两下</strong>，
         几秒后会弹出通知「已记录：商家 金额（类别）」，同时这条账单就出现在

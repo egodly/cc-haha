@@ -220,6 +220,57 @@ async function callOpenAICompatible(image: Buffer, media: MediaType): Promise<st
   return typeof content === "string" ? content : "";
 }
 
+/** Build the prompt that wraps OCR'd / pasted bill text for the model. */
+function textPrompt(text: string): string {
+  return `${USER_TEXT}\n\n下面是从账单截图里识别出来的文字，请据此提取信息：\n"""\n${text}\n"""`;
+}
+
+/** Claude backend, text-only (no image) — for OCR'd or pasted bill text. */
+async function callAnthropicText(text: string): Promise<string> {
+  const response = await getClient().messages.create({
+    model: MODEL,
+    max_tokens: 2048,
+    system: SYSTEM_PROMPT,
+    messages: [{ role: "user", content: textPrompt(text) }],
+  });
+  return response.content
+    .filter((b): b is Anthropic.TextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("\n");
+}
+
+/** OpenAI-compatible backend, text-only — works with any text model too. */
+async function callOpenAICompatibleText(text: string): Promise<string> {
+  const base = (process.env.LLM_BASE_URL || "").replace(/\/$/, "");
+  const key = process.env.LLM_API_KEY;
+  const model = process.env.LLM_MODEL;
+  if (!base || !model) throw new Error(credentialHint());
+
+  const res = await fetch(`${base}/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(key ? { Authorization: `Bearer ${key}` } : {}) },
+    body: JSON.stringify({
+      model,
+      max_tokens: 2048,
+      temperature: 0,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: textPrompt(text) },
+      ],
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    const err: any = new Error(`模型接口报错 ${res.status}：${body.slice(0, 300)}`);
+    err.status = res.status;
+    throw err;
+  }
+  const data: any = await res.json();
+  const content = data?.choices?.[0]?.message?.content;
+  if (Array.isArray(content)) return content.map((p: any) => (typeof p === "string" ? p : p?.text || "")).join("");
+  return typeof content === "string" ? content : "";
+}
+
 // A rotating set of plausible sample bills for offline demos.
 const MOCK_BILLS: BillAnalysis[] = [
   { merchant: "瑞幸咖啡", total: 19.9, currency: "CNY", date: null, category: "餐饮",
@@ -255,4 +306,14 @@ export async function analyzeBill(
       ? await callOpenAICompatible(image, media)
       : await callAnthropic(image, media);
   return coerce(extractJson(text));
+}
+
+/** Analyze bill TEXT (e.g. OCR'd from a screenshot, or pasted) — no image needed. */
+export async function analyzeBillText(text: string): Promise<BillAnalysis> {
+  if (PROVIDER === "mock") return mockAnalysis();
+  const raw =
+    PROVIDER === "openai"
+      ? await callOpenAICompatibleText(text)
+      : await callAnthropicText(text);
+  return coerce(extractJson(raw));
 }
