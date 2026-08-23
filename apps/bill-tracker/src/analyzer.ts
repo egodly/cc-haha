@@ -16,6 +16,11 @@ const PROVIDER: Provider =
       ? "mock"
       : "anthropic";
 
+// Max output tokens for the OpenAI-compatible path. Some models cap low
+// (e.g. GLM-4V-Flash allows at most 1024), so default to 1024 — plenty for
+// the short bill JSON — and let LLM_MAX_TOKENS override it.
+const OPENAI_MAX_TOKENS = Math.max(1, Number(process.env.LLM_MAX_TOKENS) || 1024);
+
 // Set BILL_DEBUG=1 to print raw model requests/responses to the server console.
 const DEBUG = process.env.BILL_DEBUG === "1" || process.env.BILL_DEBUG === "true";
 export function dbg(...args: unknown[]): void {
@@ -196,7 +201,7 @@ async function callOpenAICompatible(image: Buffer, media: MediaType): Promise<st
     },
     body: JSON.stringify({
       model,
-      max_tokens: 2048,
+      max_tokens: OPENAI_MAX_TOKENS,
       temperature: 0,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
@@ -257,7 +262,7 @@ async function callOpenAICompatibleText(text: string): Promise<string> {
     headers: { "Content-Type": "application/json", ...(key ? { Authorization: `Bearer ${key}` } : {}) },
     body: JSON.stringify({
       model,
-      max_tokens: 2048,
+      max_tokens: OPENAI_MAX_TOKENS,
       temperature: 0,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
