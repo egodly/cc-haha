@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { analyzeBill, analyzeBillText, detectMediaType, mediaTypeFromExt, hasCredentials, credentialHint } from "./analyzer.js";
+import { analyzeBill, analyzeBillText, detectMediaType, mediaTypeFromExt, hasCredentials, credentialHint, dbg } from "./analyzer.js";
 import { addBill, deleteBill, getBill, listBills, updateBill, IMAGE_DIR } from "./store.js";
 import type { Bill } from "./types.js";
 
@@ -113,7 +113,15 @@ app.post("/api/bills/analyze", upload.any(), async (req: Request, res: Response)
   try {
     const img = extractImage(req);
     const text = img ? null : extractText(req);
+    console.log(
+      `[analyze] Content-Type=${req.headers["content-type"] || "-"} ` +
+        `图片=${img ? img.buf.length + "字节" : "无"} 文字=${text ? text.length + "字" : "无"} ` +
+        `来源=${(req.query.source as string) || "-"}`,
+    );
+    dbg("请求体字段:", req.body && typeof req.body === "object" ? Object.keys(req.body) : typeof req.body);
+    if (text) dbg("提取到的文字全文:", text);
     if (!img && !text) {
+      console.log("[analyze] 拒绝：既没有图片也没有文字");
       return res.status(400).json({
         error: "没有收到内容。请上传截图（表单文件 / 原始图片 / JSON base64），或提交文字（表单字段 text / JSON {text} / text 正文）。",
       });
@@ -124,6 +132,10 @@ app.post("/api/bills/analyze", upload.any(), async (req: Request, res: Response)
 
     const source = (req.query.source as string) || (req.body?.source as string) || "api";
     const analysis = img ? await analyzeBill(img.buf, img.media as any) : await analyzeBillText(text!);
+    console.log(
+      `[analyze] 识别完成：商家=${analysis.merchant ?? "无"} 金额=${analysis.total ?? "无"} ` +
+        `类别=${analysis.category} 把握=${analysis.confidence}`,
+    );
 
     const id = crypto.randomUUID();
     const imageUrl = img ? saveImage(img.buf, img.media, id) : undefined;
@@ -140,6 +152,7 @@ app.post("/api/bills/analyze", upload.any(), async (req: Request, res: Response)
     // The Shortcut opens this to let the user review & confirm the order.
     const confirmUrl = `${req.protocol}://${req.get("host")}/confirm.html?id=${id}`;
     const amount = analysis.total != null ? `${analysis.currency || ""}${analysis.total}` : "未识别金额";
+    console.log(`[analyze] 已存草稿 id=${id} confirmUrl=${confirmUrl}`);
     res.json({
       ok: true,
       summary: `识别到：${analysis.merchant || "未知商家"} ${amount}（${analysis.category}），点开确认`,
@@ -147,7 +160,8 @@ app.post("/api/bills/analyze", upload.any(), async (req: Request, res: Response)
       bill,
     });
   } catch (err: any) {
-    console.error("analyze failed:", err?.message || err);
+    console.error("[analyze] 失败:", err?.status || "", err?.message || err);
+    dbg("错误详情:", err?.stack || err);
     const status = err?.status && Number.isInteger(err.status) ? err.status : 500;
     res.status(status).json({ error: err?.message || "分析失败" });
   }

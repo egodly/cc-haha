@@ -16,6 +16,12 @@ const PROVIDER: Provider =
       ? "mock"
       : "anthropic";
 
+// Set BILL_DEBUG=1 to print raw model requests/responses to the server console.
+const DEBUG = process.env.BILL_DEBUG === "1" || process.env.BILL_DEBUG === "true";
+export function dbg(...args: unknown[]): void {
+  if (DEBUG) console.log("[bill-debug]", ...args);
+}
+
 // Anthropic model (only used when PROVIDER === "anthropic").
 const MODEL = process.env.BILL_MODEL || "claude-opus-5";
 
@@ -301,19 +307,28 @@ export async function analyzeBill(
 ): Promise<BillAnalysis> {
   if (PROVIDER === "mock") return mockAnalysis();
   const media = mediaType ?? detectMediaType(image);
-  const text =
+  dbg(`analyzeBill: provider=${PROVIDER} image=${image.length}字节 media=${media}`);
+  const raw =
     PROVIDER === "openai"
       ? await callOpenAICompatible(image, media)
       : await callAnthropic(image, media);
-  return coerce(extractJson(text));
+  dbg("模型原始返回:", raw);
+  const result = coerce(extractJson(raw));
+  dbg("解析结果:", JSON.stringify(result));
+  return result;
 }
 
 /** Analyze bill TEXT (e.g. OCR'd from a screenshot, or pasted) — no image needed. */
 export async function analyzeBillText(text: string): Promise<BillAnalysis> {
   if (PROVIDER === "mock") return mockAnalysis();
+  dbg(`analyzeBillText: provider=${PROVIDER} 文本${text.length}字`);
+  dbg("收到的文本:", text);
   const raw =
     PROVIDER === "openai"
       ? await callOpenAICompatibleText(text)
       : await callAnthropicText(text);
-  return coerce(extractJson(raw));
+  dbg("模型原始返回:", raw);
+  const result = coerce(extractJson(raw));
+  dbg("解析结果:", JSON.stringify(result));
+  return result;
 }
