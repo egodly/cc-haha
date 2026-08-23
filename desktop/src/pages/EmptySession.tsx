@@ -43,6 +43,7 @@ import {
 } from '../components/chat/composerUtils'
 import type { AttachmentRef } from '../types/chat'
 import type { PermissionMode } from '../types/settings'
+import type { SessionListItem } from '../types/session'
 import type { SlashCommandOption } from '../components/chat/composerUtils'
 
 type Attachment = ComposerAttachment
@@ -131,6 +132,49 @@ export function EmptySession() {
     : undefined
   const draftModelLabel = draftRuntimeSelection?.modelId ?? currentModel?.name ?? currentModel?.id
   const isMobileComposer = useMobileViewport() && !isDesktopRuntime()
+  const sessions = useSessionStore((state) => state.sessions)
+
+  const quickStartSuggestions = useMemo(
+    () => [
+      {
+        key: 'explore',
+        icon: 'menu_book',
+        title: t('empty.suggest.explore.title'),
+        description: t('empty.suggest.explore.description'),
+        prompt: t('empty.suggest.explore.prompt'),
+      },
+      {
+        key: 'fix',
+        icon: 'bug_report',
+        title: t('empty.suggest.fix.title'),
+        description: t('empty.suggest.fix.description'),
+        prompt: t('empty.suggest.fix.prompt'),
+      },
+      {
+        key: 'test',
+        icon: 'science',
+        title: t('empty.suggest.test.title'),
+        description: t('empty.suggest.test.description'),
+        prompt: t('empty.suggest.test.prompt'),
+      },
+      {
+        key: 'review',
+        icon: 'rate_review',
+        title: t('empty.suggest.review.title'),
+        description: t('empty.suggest.review.description'),
+        prompt: t('empty.suggest.review.prompt'),
+      },
+    ],
+    [t],
+  )
+
+  const recentSessions = useMemo(
+    () =>
+      [...sessions]
+        .sort((a, b) => new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime())
+        .slice(0, 4),
+    [sessions],
+  )
 
   useEffect(() => {
     textareaRef.current?.focus()
@@ -251,6 +295,40 @@ export function EmptySession() {
     ),
     [agentSlashCommands, slashCommands, t],
   )
+
+  const applySuggestion = (prompt: string) => {
+    setInput(prompt)
+    setSlashMenuOpen(false)
+    setFileSearchOpen(false)
+    setPlusMenuOpen(false)
+    requestAnimationFrame(() => {
+      const el = textareaRef.current
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(prompt.length, prompt.length)
+    })
+  }
+
+  const openRecentSession = (session: SessionListItem) => {
+    setActiveView('code')
+    useTabStore.getState().openTab(session.id, session.title || t('session.untitled'))
+    connectToSession(session.id)
+  }
+
+  const formatRelativeTime = (isoDate: string): string => {
+    const diff = Date.now() - new Date(isoDate).getTime()
+    if (Number.isNaN(diff)) return ''
+    if (diff < 60000) return t('session.timeJustNow')
+    if (diff < 3600000) return t('session.timeMinutes', { n: Math.floor(diff / 60000) })
+    if (diff < 86400000) return t('session.timeHours', { n: Math.floor(diff / 3600000) })
+    return t('session.timeDays', { n: Math.floor(diff / 86400000) })
+  }
+
+  const getSessionProjectName = (session: SessionListItem): string => {
+    const source = session.workDir || session.projectRoot || session.projectPath || ''
+    const name = source.split('/').filter(Boolean).pop()
+    return name || t('empty.recent.unknownProject')
+  }
 
   const handleWorkDirChange = (newWorkDir: string) => {
     setWorkDir(newWorkDir)
@@ -590,33 +668,105 @@ export function EmptySession() {
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden bg-[var(--color-surface)]">
-      <div className={`flex flex-1 flex-col items-center justify-center ${
-        isMobileComposer ? 'px-6 pb-[230px] pt-10' : 'p-8 pb-32'
-      }`}>
-        <div className={`flex flex-col items-center text-center ${
-          isMobileComposer ? 'max-w-[300px]' : 'max-w-md'
-        }`}>
-          <img
-            src={publicAssetPath('app-icon.png')}
-            alt="Claude Code Haha"
-            className={isMobileComposer ? 'mb-4 h-16 w-16' : 'mb-6 h-24 w-24'}
-          />
-          <h1
-            className={`mb-2 font-extrabold tracking-tight text-[var(--color-text-primary)] ${
-              isMobileComposer ? 'text-2xl' : 'text-3xl'
-            }`}
-            style={{ fontFamily: 'var(--font-headline)' }}
-          >
-            {t('empty.title')}
-          </h1>
-          <p
-            className={`mx-auto text-[var(--color-text-secondary)] ${
-              isMobileComposer ? 'max-w-[280px] text-sm leading-6' : 'max-w-xs'
-            }`}
-            style={{ fontFamily: 'var(--font-body)' }}
-          >
-            {t('empty.subtitle')}
-          </p>
+      <div className="flex-1 overflow-y-auto">
+        <div
+          className={`mx-auto flex min-h-full w-full flex-col items-center justify-center ${
+            isMobileComposer ? 'max-w-[520px] gap-8 px-6 pb-[260px] pt-10' : 'max-w-3xl gap-10 px-8 pb-44 pt-12'
+          }`}
+        >
+          {/* Hero */}
+          <div className={`flex flex-col items-center text-center ${
+            isMobileComposer ? 'max-w-[300px]' : 'max-w-xl'
+          }`}>
+            <img
+              src={publicAssetPath('app-icon.png')}
+              alt="Claude Code Haha"
+              className={isMobileComposer ? 'mb-4 h-16 w-16' : 'mb-6 h-24 w-24'}
+            />
+            <h1
+              className={`mb-2 font-extrabold tracking-tight text-[var(--color-text-primary)] ${
+                isMobileComposer ? 'text-2xl' : 'text-3xl'
+              }`}
+              style={{ fontFamily: 'var(--font-headline)' }}
+            >
+              {t('empty.title')}
+            </h1>
+            <p
+              className={`mx-auto text-[var(--color-text-secondary)] ${
+                isMobileComposer ? 'max-w-[280px] text-sm leading-6' : 'max-w-md'
+              }`}
+              style={{ fontFamily: 'var(--font-body)' }}
+            >
+              {t('empty.subtitle')}
+            </p>
+          </div>
+
+          {/* Quick start suggestions */}
+          <div className="w-full">
+            <div className="mb-3 flex items-center gap-2 px-1">
+              <span className="material-symbols-outlined text-[16px] text-[var(--color-brand)]">bolt</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-tertiary)]">
+                {t('empty.quickStartTitle')}
+              </span>
+            </div>
+            <div className={`grid gap-3 ${isMobileComposer ? 'grid-cols-1' : 'grid-cols-2'}`}>
+              {quickStartSuggestions.map((suggestion) => (
+                <button
+                  key={suggestion.key}
+                  type="button"
+                  data-testid={`quick-start-${suggestion.key}`}
+                  onClick={() => applySuggestion(suggestion.prompt)}
+                  className="group flex items-start gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-container-lowest)] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--color-brand)] hover:shadow-[var(--shadow-dropdown)]"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--color-surface-container-high)] text-[var(--color-brand)] transition-colors group-hover:bg-[var(--color-brand)] group-hover:text-white">
+                    <span className="material-symbols-outlined text-[20px]">{suggestion.icon}</span>
+                  </span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-sm font-semibold text-[var(--color-text-primary)]">{suggestion.title}</span>
+                    <span className="mt-0.5 text-xs leading-5 text-[var(--color-text-tertiary)]">{suggestion.description}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Recent sessions */}
+          {recentSessions.length > 0 && (
+            <div className="w-full">
+              <div className="mb-3 flex items-center gap-2 px-1">
+                <span className="material-symbols-outlined text-[16px] text-[var(--color-text-tertiary)]">history</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-tertiary)]">
+                  {t('empty.recentTitle')}
+                </span>
+              </div>
+              <div className={`grid gap-3 ${isMobileComposer ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                {recentSessions.map((session) => (
+                  <button
+                    key={session.id}
+                    type="button"
+                    data-testid={`recent-session-${session.id}`}
+                    onClick={() => openRecentSession(session)}
+                    className="group flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-container-lowest)] p-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--color-brand)] hover:shadow-[var(--shadow-dropdown)]"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--color-surface-container-high)] text-[var(--color-text-secondary)]">
+                      <span className="material-symbols-outlined text-[20px]">forum</span>
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-medium text-[var(--color-text-primary)]">
+                        {session.title || t('session.untitled')}
+                      </span>
+                      <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--color-text-tertiary)]">
+                        <span className="material-symbols-outlined text-[13px]">folder</span>
+                        <span className="truncate">{getSessionProjectName(session)}</span>
+                        <span aria-hidden>·</span>
+                        <span className="shrink-0">{formatRelativeTime(session.modifiedAt)}</span>
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
