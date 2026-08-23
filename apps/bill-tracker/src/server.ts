@@ -88,12 +88,18 @@ function extractImage(req: Request): { buf: Buffer; media: string } | null {
   return null;
 }
 
+// Field names we accept OCR'd/pasted bill text under (people name the field
+// differently — text / screenshot / content / ocr all work).
+const TEXT_KEYS = ["text", "screenshot", "content", "ocr", "message"];
+
 /** Pull bill TEXT out of whichever way the client sent it (form field, JSON, or text body). */
 function extractText(req: Request): string | null {
   const body = req.body as any;
-  // multipart form field `text`, or JSON { text }
-  if (body && typeof body === "object" && typeof body.text === "string" && body.text.trim()) {
-    return body.text.trim();
+  // multipart form field or JSON: any of the accepted keys with a string value
+  if (body && typeof body === "object") {
+    for (const k of TEXT_KEYS) {
+      if (typeof body[k] === "string" && body[k].trim()) return body[k].trim();
+    }
   }
   // raw text/plain body
   if (typeof body === "string" && body.trim()) return body.trim();
