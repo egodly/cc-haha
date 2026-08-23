@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f1220" />
+    <title>账单助手 · 背面双击记账</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="账单助手" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div class="logo">🧾</div>
+        <div>
+          <h1>账单助手</h1>
+          <p>背面双击截屏 → AI 识别账单 → 自动记账</p>
+        </div>
+      </header>
+
+      <section class="summary">
+        <div class="label">累计支出</div>
+        <div class="total" id="total">—</div>
+        <div class="meta" id="meta">加载中…</div>
+        <div class="bars" id="bars"></div>
+      </section>
+
+      <div class="dropzone" id="drop">
+        <strong>点击或拖入账单截图</strong>
+        <small>用于测试识别；日常在 iPhone 上「背面双击」自动上传 · <a class="help" href="/docs/ios-shortcut.html">配置指南 ↗</a></small>
+        <input type="file" id="file" accept="image/*" hidden />
+      </div>
+
+      <div class="pending-box" id="pending"></div>
+
+      <div class="toolbar" id="chips"></div>
+      <div class="list" id="list"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <script src="/app.js"></script>
+  </body>
+</html>

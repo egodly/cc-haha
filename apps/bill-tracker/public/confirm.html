@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f1220" />
+    <title>确认账单</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      .form { display: flex; flex-direction: column; gap: 14px; }
+      .field { display: flex; flex-direction: column; gap: 6px; }
+      .field label { font-size: 12.5px; color: var(--muted); }
+      .field input, .field select, .field textarea {
+        background: var(--card); border: 1px solid var(--line); color: var(--text);
+        border-radius: 11px; padding: 12px 13px; font-size: 15px; font-family: inherit; width: 100%;
+      }
+      .field input:focus, .field select:focus, .field textarea:focus {
+        outline: none; border-color: var(--accent-2);
+      }
+      .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .shot {
+        width: 100%; max-height: 240px; object-fit: contain; border-radius: 14px;
+        border: 1px solid var(--line); background: var(--card); margin-bottom: 4px;
+      }
+      .actions { display: flex; gap: 10px; margin-top: 6px; }
+      .btn {
+        flex: 1; border: none; border-radius: 12px; padding: 14px; font-size: 15.5px;
+        font-weight: 600; cursor: pointer;
+      }
+      .btn.primary { background: var(--accent); color: #1a1200; }
+      .btn.ghost { flex: 0 0 auto; background: var(--card-2); color: var(--muted); padding: 14px 18px; }
+      .btn:disabled { opacity: 0.5; cursor: default; }
+      .warn {
+        background: #3a2a12; border: 1px solid #6b4a1e; color: #ffcf8f;
+        border-radius: 11px; padding: 10px 13px; font-size: 12.5px; margin-bottom: 4px;
+      }
+      .done { text-align: center; padding: 50px 0; }
+      .done .big { font-size: 46px; }
+      .done p { color: var(--muted); }
+      .items { font-size: 12.5px; color: var(--muted); }
+      .items div { padding: 3px 0; display: flex; justify-content: space-between; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div class="logo">✅</div>
+        <div>
+          <h1>确认账单</h1>
+          <p>核对 AI 识别结果，确认后记入账单</p>
+        </div>
+      </header>
+      <div id="root"><div class="empty">加载中…</div></div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <script src="/confirm.js"></script>
+  </body>
+</html>
