@@ -1,0 +1,20 @@
+{
+  "pages": [
+    { "path": "pages/login/index", "style": { "navigationBarTitleText": "登录" } },
+    { "path": "pages/tickets/list", "style": { "navigationBarTitleText": "我的工单" } },
+    { "path": "pages/tickets/detail", "style": { "navigationBarTitleText": "工单详情" } },
+    { "path": "pages/report/index", "style": { "navigationBarTitleText": "提交问题" } }
+  ],
+  "tabBar": {
+    "list": [
+      { "pagePath": "pages/tickets/list", "text": "工单" },
+      { "pagePath": "pages/report/index", "text": "报障" }
+    ]
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "内网门户",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "backgroundColor": "#F5F5F5"
+  }
+}

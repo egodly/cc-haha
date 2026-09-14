@@ -1,0 +1,48 @@
+# 一键启动后端 + MySQL + Redis，用于本地测试。
+# 用法： docker compose up -d --build
+# 起来后：后端 http://localhost:5080/health ；OpenAPI http://localhost:5080/openapi/v1.json
+# 默认管理员： admin / Admin@123（开发环境自动建表并植入）
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: intranet_portal
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  backend:
+    build: ./backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__MySql: "Server=mysql;Port=3306;Database=intranet_portal;User=root;Password=root;TreatTinyAsBoolean=true;"
+      ConnectionStrings__Redis: "redis:6379"
+      Jwt__SigningKey: "dev-compose-signing-key-please-override-32bytes-min!!"
+      Auth__AllowDevWeChatOpenId: "true"
+      Seed__AdminPassword: "Admin@123"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    ports:
+      - "5080:8080"
+    volumes:
+      - attachments:/app/storage
+
+volumes:
+  mysql-data:
+  attachments:
