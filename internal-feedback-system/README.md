@@ -31,7 +31,17 @@
 
 ## 快速开始
 
-1. **后端**（见 [backend/README.md](backend/README.md)）
+### 方式一：Docker 一键起后端 + MySQL + Redis（推荐用于测试）
+
+```bash
+docker compose up -d --build
+# 后端 http://localhost:5080/health ；OpenAPI http://localhost:5080/openapi/v1.json
+# 默认管理员 admin / Admin@123（开发环境自动建表并植入）
+```
+
+### 方式二：本地直跑后端
+
+1. **后端**（见 [backend/README.md](backend/README.md)，需 .NET 10 SDK + MySQL）
 
    ```bash
    cd backend/src/IntranetFeedback.Api && dotnet run   # http://localhost:5080
