@@ -1,0 +1,96 @@
+using IntranetFeedback.Api.Auth;
+using IntranetFeedback.Api.Contracts;
+using IntranetFeedback.Api.Infrastructure.Data;
+
+namespace IntranetFeedback.Api.Features;
+
+/// <summary>员工/部门管理（管理员）。权限由后台统一管理。</summary>
+public static class AdminEndpoints
+{
+    public static void MapAdminEndpoints(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization();
+
+        // 待审核 / 全部用户
+        g.MapGet("/users", async (ICurrentUser me, AppDbContext db, UserStatus? status, CancellationToken ct) =>
+        {
+            if (!me.IsAdmin) return Results.Forbid();
+            var q = db.Users.Include(u => u.Department).AsQueryable();
+            if (status is not null) q = q.Where(u => u.Status == status);
+            var users = await q.OrderByDescending(u => u.CreatedAt).ToListAsync(ct);
+            return Results.Ok(users.Select(u => new UserAdminDto(
+                u.Id, u.Name, u.EmployeeNo, u.Email, u.Department?.Name, u.Role, u.Status, u.CreatedAt)));
+        });
+
+        // 邀请（预置员工，等待其小程序绑定）
+        g.MapPost("/users/invite", async (InviteUserRequest req, ICurrentUser me, AppDbContext db, CancellationToken ct) =>
+        {
+            if (!me.IsAdmin) return Results.Forbid();
+            var user = new User
+            {
+                Name = req.Name,
+                EmployeeNo = req.EmployeeNo,
+                Email = req.Email,
+                DepartmentId = req.DepartmentId,
+                Role = req.Role,
+                Status = UserStatus.Pending,
+            };
+            db.Users.Add(user);
+            await db.SaveChangesAsync(ct);
+            return Results.Created($"/api/admin/users/{user.Id}", new { user.Id });
+        });
+
+        // 审核通过
+        g.MapPost("/users/{id:long}/approve", async (long id, ICurrentUser me, AppDbContext db, CancellationToken ct) =>
+        {
+            if (!me.IsAdmin) return Results.Forbid();
+            var u = await db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (u is null) return Results.NotFound();
+            u.Status = UserStatus.Active;
+            u.BoundAt ??= DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
+        // 停用
+        g.MapPost("/users/{id:long}/disable", async (long id, ICurrentUser me, AppDbContext db, CancellationToken ct) =>
+        {
+            if (!me.IsAdmin) return Results.Forbid();
+            var u = await db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (u is null) return Results.NotFound();
+            u.Status = UserStatus.Disabled;
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
+        // 设置角色
+        g.MapPost("/users/{id:long}/role", async (long id, SetRoleRequest req, ICurrentUser me, AppDbContext db, CancellationToken ct) =>
+        {
+            if (!me.IsAdmin) return Results.Forbid();
+            var u = await db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (u is null) return Results.NotFound();
+            u.Role = req.Role;
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
+        // 部门
+        g.MapGet("/departments", async (AppDbContext db, CancellationToken ct) =>
+            Results.Ok(await db.Departments.OrderBy(d => d.Name)
+                .Select(d => new { d.Id, d.Name }).ToListAsync(ct)))
+            .AllowAnonymous(); // 绑定表单需要部门列表，允许匿名读取
+
+        g.MapPost("/departments", async (CreateDepartmentRequest req, ICurrentUser me, AppDbContext db, CancellationToken ct) =>
+        {
+            if (!me.IsAdmin) return Results.Forbid();
+            if (await db.Departments.AnyAsync(d => d.Name == req.Name, ct))
+                return Results.Conflict(new { message = "部门已存在" });
+            var d = new Department { Name = req.Name };
+            db.Departments.Add(d);
+            await db.SaveChangesAsync(ct);
+            return Results.Created($"/api/admin/departments/{d.Id}", new { d.Id, d.Name });
+        });
+    }
+}
+
+public record CreateDepartmentRequest(string Name);

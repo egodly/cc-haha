@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "内部问题反馈",
+  "version": "0.1.0",
+  "description": "使用网页系统时直接报障：附带当前网页地址、标题和截图",
+  "action": {
+    "default_popup": "index.html",
+    "default_title": "报障"
+  },
+  "permissions": ["activeTab", "tabs", "storage"],
+  "host_permissions": ["http://localhost:5080/*"],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  }
+}
