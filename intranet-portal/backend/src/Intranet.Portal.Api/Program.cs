@@ -106,6 +106,12 @@ app.UseCors();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();               // GET /openapi/v1.json
+}
+
+// 开发环境自动建表植入；生产环境目前还没有 EF Core 迁移，
+// 需要首次部署建表/植入默认租户时，可用 Seed:RunOnStartup=true 显式开启（幂等，可反复执行）。
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Seed:RunOnStartup"))
+{
     await DbInitializer.InitializeAsync(app.Services, app.Configuration,
         app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DbInit"));
 }

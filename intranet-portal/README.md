@@ -67,6 +67,10 @@ docker compose up -d --build
 
 3. **小程序 / 插件**：见各自 README。
 
+### 方式三：部署到服务器（生产）
+
+一键起 后端 + MySQL + Redis + 电脑端网页（Nginx，反代 `/api`），见 [deploy/README.md](deploy/README.md)。
+
 ## 工单状态机
 
 ```
