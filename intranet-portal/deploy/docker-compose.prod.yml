@@ -1,0 +1,68 @@
+# 生产部署编排：MySQL + Redis + 后端(.NET) + 前端(Nginx，静态站点 + /api 反代)
+#
+# 用法（在服务器上，intranet-portal 目录）：
+#   cp deploy/.env.example deploy/.env   # 然后填好其中的密码/密钥
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+#
+# 每次启动都会自动建表/改表（EF Core 迁移，幂等）；首次启动还会植入默认租户 default 及
+# 管理员 admin（密码见 .env 的 ADMIN_PASSWORD），之后建议把 SEED_RUN_ON_STARTUP 改回 false
+# 并重启，避免每次启动都跑一遍数据种子检查（不影响建表，建表始终会跑）。
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: intranet_portal
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [internal]
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    networks: [internal]
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__MySql: "Server=mysql;Port=3306;Database=intranet_portal;User=root;Password=${MYSQL_ROOT_PASSWORD};TreatTinyAsBoolean=true;"
+      ConnectionStrings__Redis: "redis:6379"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY}
+      Auth__AllowDevWeChatOpenId: "false"
+      Seed__AdminPassword: ${ADMIN_PASSWORD}
+      Seed__RunOnStartup: ${SEED_RUN_ON_STARTUP:-true}
+      Cors__Origins__0: ${PUBLIC_ORIGIN}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - attachments:/app/storage
+    networks: [internal]
+
+  web:
+    build:
+      context: ../clients/web-admin
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  mysql-data:
+  attachments:

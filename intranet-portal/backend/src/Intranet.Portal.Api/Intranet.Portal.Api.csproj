@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- 最新 LTS：.NET 10（2025-11 发布） -->
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Intranet.Portal.Api</RootNamespace>
+    <AssemblyName>Intranet.Portal.Api</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      EF Core + MySQL (Pomelo)。运行时/语言仍是 .NET 10，但 Pomelo.EntityFrameworkCore.MySql
+      截至目前 nuget.org 上最新只有 9.0.0（还没跟上 EF Core 10），三个包必须锁在同一大版本，
+      否则会在运行时报 MissingMethodException（NU1608 版本外约束警告说的就是这个）。
+      等 Pomelo 发布兼容 EF Core 10 的版本后，把下面三行一起升到 10.0.0。
+    -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
+
+    <!-- 鉴权 -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
+
+    <!-- 登录凭证 / 临时状态（二维码、会话）：Redis -->
+    <PackageReference Include="StackExchange.Redis" Version="2.8.24" />
+
+    <!-- 密码哈希（管理员/处理人员的兜底账号密码登录） -->
+    <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+
+    <!-- 内置 OpenAPI 文档 (net9+)；开发环境用 Scalar 提供 UI 可后续按需引入 -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>

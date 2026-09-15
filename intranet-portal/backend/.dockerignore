@@ -1,0 +1,6 @@
+**/bin/
+**/obj/
+**/storage/
+**/*.user
+README.md
+requests.http

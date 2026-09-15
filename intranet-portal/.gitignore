@@ -1,0 +1,16 @@
+# .NET
+**/bin/
+**/obj/
+backend/**/storage/
+
+# Node / 前端
+**/node_modules/
+**/dist/
+**/.vite/
+**/unpackage/
+
+# 本地配置
+**/appsettings.*.local.json
+*.local
+.env
+.env.local
