@@ -37,6 +37,8 @@ public static class AdminEndpoints
             };
             db.Users.Add(user);
             await db.SaveChangesAsync(ct);
+            await RbacSeeder.SyncLegacyRoleAsync(db, user, ct);
+            await db.SaveChangesAsync(ct);
             return Results.Created($"/api/admin/users/{user.Id}", new { user.Id });
         });
 
@@ -70,6 +72,9 @@ public static class AdminEndpoints
             var u = await db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (u is null) return Results.NotFound();
             u.Role = req.Role;
+            // 老的单角色枚举变了，同步一下新 RBAC 那边对应的系统角色分配（employee/handler/admin），
+            // 不影响管理员后续在新系统里额外挂给这个用户的自定义角色。
+            await RbacSeeder.SyncLegacyRoleAsync(db, u, ct);
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });

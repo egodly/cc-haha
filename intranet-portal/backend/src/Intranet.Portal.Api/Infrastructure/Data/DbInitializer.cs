@@ -3,16 +3,14 @@ namespace Intranet.Portal.Api.Infrastructure.Data;
 public static class DbInitializer
 {
     /// <summary>
-    /// 开发/首次启动：确保数据库结构存在并植入默认租户、平台管理员与部门。
-    /// 生产环境应改用 EF Core 迁移（dotnet ef migrations add / database update）。
+    /// 开发/首次启动：植入默认租户、平台管理员与部门。表结构本身由 Program.cs 里
+    /// 无条件跑的 <c>db.Database.MigrateAsync()</c> 负责（EF Core 迁移），这里只管数据种子。
     /// 注意：初始化无 HTTP 上下文（租户上下文为 0），故显式设置 TenantId 并忽略查询过滤器。
     /// </summary>
     public static async Task InitializeAsync(IServiceProvider sp, IConfiguration cfg, ILogger logger)
     {
         using var scope = sp.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        await db.Database.EnsureCreatedAsync();
 
         var tenantCode = cfg["Seed:TenantCode"] ?? "default";
         var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Code == tenantCode);

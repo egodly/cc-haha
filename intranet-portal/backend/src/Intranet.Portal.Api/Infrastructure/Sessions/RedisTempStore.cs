@@ -16,7 +16,7 @@ public class RedisTempStore : ITempStore
     public async Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
     {
         var val = await _db.StringGetAsync(key);
-        return val.IsNullOrEmpty ? default : JsonSerializer.Deserialize<T>(val!);
+        return val.IsNullOrEmpty ? default : JsonSerializer.Deserialize<T>((string)val!);
     }
 
     public async Task RemoveAsync(string key, CancellationToken ct = default)

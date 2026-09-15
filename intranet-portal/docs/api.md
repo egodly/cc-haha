@@ -60,9 +60,27 @@
 | POST | `/admin/users/invite` | 邀请预置员工 |
 | POST | `/admin/users/{id}/approve` | 审核通过 |
 | POST | `/admin/users/{id}/disable` | 停用 |
-| POST | `/admin/users/{id}/role` | 设置角色 |
+| POST | `/admin/users/{id}/role` | 设置角色（老的单角色枚举，驱动现有电脑端；会自动同步下面的多角色分配） |
 | GET | `/admin/departments` | 部门列表（匿名可读，供绑定表单） |
 | POST | `/admin/departments` | 新建部门（管理员） |
+
+## 模块 / 权限 / 角色（RBAC 地基）
+
+以下端点全部要求当前用户拥有 `admin:role:manage` 权限（系统预置的"管理员"角色默认拥有）。
+是本次新增的、真正按权限点校验而非写死角色判断的一批接口；工单/统计/上面的用户与部门管理端点暂未迁移过来，行为不变。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/admin/modules` | 模块列表（含当前租户的启用状态） |
+| POST | `/admin/modules/{code}/toggle` | 启停一个模块（`{ isEnabled }`；系统内置模块不可关闭） |
+| GET | `/admin/permissions` | 权限点目录（按模块分组，供角色管理界面渲染勾选树） |
+| GET | `/admin/roles` | 当前租户的角色列表（含各角色的权限码、关联用户数） |
+| POST | `/admin/roles` | 新建自定义角色（`{ name, permissionCodes }`） |
+| PUT | `/admin/roles/{id}` | 改名 / 重设权限勾选（系统角色也可以改权限，但不能改 code） |
+| DELETE | `/admin/roles/{id}` | 删除自定义角色（系统角色不可删除） |
+| GET | `/admin/users/{id}/roles` | 某用户当前的角色分配 |
+| POST | `/admin/users/{id}/roles` | 覆盖式设置某用户的角色分配（`{ roleIds }`，一人可多角色） |
+| GET | `/me/permissions` | 当前登录用户的全部权限码（角色权限并集） |
 
 ## 统计
 

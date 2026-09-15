@@ -16,6 +16,14 @@ public class AppDbContext : DbContext
     public DbSet<TicketEvent> TicketEvents => Set<TicketEvent>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
 
+    // ---- 模块 / 权限 / 角色地基 ----
+    public DbSet<Module> Modules => Set<Module>();
+    public DbSet<TenantModule> TenantModules => Set<TenantModule>();
+    public DbSet<Permission> Permissions => Set<Permission>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<UserRoleAssignment> UserRoleAssignments => Set<UserRoleAssignment>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<Tenant>(e =>
@@ -103,6 +111,63 @@ public class AppDbContext : DbContext
             e.HasOne(x => x.Uploader).WithMany().HasForeignKey(x => x.UploaderId)
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasQueryFilter(x => x.TenantId == _tenantId);
+        });
+
+        // ---- 模块 / 权限 / 角色地基 ----
+        b.Entity<Module>(e =>
+        {
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(64);
+            e.Property(x => x.Name).HasMaxLength(128).IsRequired();
+        });
+
+        b.Entity<TenantModule>(e =>
+        {
+            e.HasKey(x => new { x.TenantId, x.ModuleCode });
+            e.Property(x => x.ModuleCode).HasMaxLength(64);
+            e.HasOne(x => x.Module).WithMany().HasForeignKey(x => x.ModuleCode)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.TenantId == _tenantId);
+        });
+
+        b.Entity<Permission>(e =>
+        {
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(96);
+            e.Property(x => x.Name).HasMaxLength(128).IsRequired();
+            e.Property(x => x.ModuleCode).HasMaxLength(64).IsRequired();
+            e.HasOne(x => x.Module).WithMany().HasForeignKey(x => x.ModuleCode)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Role>(e =>
+        {
+            e.Property(x => x.Code).HasMaxLength(64).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(128).IsRequired();
+            // 租户内角色代码唯一（系统角色 employee/handler/admin + 自定义角色）
+            e.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+            e.HasQueryFilter(x => x.TenantId == _tenantId);
+        });
+
+        b.Entity<RolePermission>(e =>
+        {
+            e.HasKey(x => new { x.RoleId, x.PermissionCode });
+            e.Property(x => x.PermissionCode).HasMaxLength(96);
+            e.HasOne(x => x.Role).WithMany(r => r.Permissions).HasForeignKey(x => x.RoleId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Permission).WithMany().HasForeignKey(x => x.PermissionCode)
+                .OnDelete(DeleteBehavior.Cascade);
+            // 不单独加租户过滤器：这张表只通过已按租户过滤的 Role/查询访问，避免导航式过滤器的额外复杂度。
+        });
+
+        b.Entity<UserRoleAssignment>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.RoleId });
+            e.HasOne(x => x.User).WithMany(u => u.RoleAssignments).HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Role).WithMany(r => r.UserAssignments).HasForeignKey(x => x.RoleId)
+                .OnDelete(DeleteBehavior.Cascade);
+            // 同上：始终经由已过滤的 User/Role 访问，不单独加过滤器。
         });
     }
 

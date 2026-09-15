@@ -11,13 +11,18 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- EF Core 10 + MySQL (Pomelo)。若还原失败，请按团队可用的版本微调下述包版本号。 -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0">
+    <!--
+      EF Core + MySQL (Pomelo)。运行时/语言仍是 .NET 10，但 Pomelo.EntityFrameworkCore.MySql
+      截至目前 nuget.org 上最新只有 9.0.0（还没跟上 EF Core 10），三个包必须锁在同一大版本，
+      否则会在运行时报 MissingMethodException（NU1608 版本外约束警告说的就是这个）。
+      等 Pomelo 发布兼容 EF Core 10 的版本后，把下面三行一起升到 10.0.0。
+    -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.0">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="10.0.0" />
+    <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
 
     <!-- 鉴权 -->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />

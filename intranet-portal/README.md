@@ -44,7 +44,7 @@
 ```bash
 docker compose up -d --build
 # 后端 http://localhost:5080/health ；OpenAPI http://localhost:5080/openapi/v1.json
-# 默认管理员 admin / Admin@123（开发环境自动建表并植入）
+# 默认管理员 admin / Admin@123（启动时自动建表；开发环境还会自动植入）
 ```
 
 ### 方式二：本地直跑后端
@@ -55,7 +55,7 @@ docker compose up -d --build
    cd backend/src/Intranet.Portal.Api && dotnet run   # http://localhost:5080
    ```
 
-   开发环境自动建表并植入默认租户 `default` 及平台管理员 `admin / Admin@123`。
+   启动时自动建表；开发环境还会自动植入默认租户 `default` 及平台管理员 `admin / Admin@123`。
 
    > 登录需填**租户代码**（默认 `default`）；平台管理员可在电脑端「租户管理」里创建更多租户。
 
@@ -91,6 +91,8 @@ docker compose up -d --build
 - 员工：默认只看自己的工单
 
 所有业务数据先按**租户**隔离，再按上述角色控制；客户号码与附件同样受权限控制（附件走鉴权下载；内部处理记录对员工不可见）。
+
+> 后端已加入模块/权限点/角色的 RBAC 地基（角色可自定义、一人可多角色），工单/统计/上面这套三档角色暂沿用不变、零改动；新增的 `/api/admin/modules|permissions|roles` 等管理接口按权限点校验，电脑端尚未接入界面。详见 [docs/architecture.md](docs/architecture.md#权限模型)。
 
 ## 实施顺序
 

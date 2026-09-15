@@ -1,7 +1,7 @@
 # 一键启动后端 + MySQL + Redis，用于本地测试。
 # 用法： docker compose up -d --build
 # 起来后：后端 http://localhost:5080/health ；OpenAPI http://localhost:5080/openapi/v1.json
-# 默认管理员： admin / Admin@123（开发环境自动建表并植入）
+# 默认管理员： admin / Admin@123（启动时自动建表；开发环境还会自动植入）
 services:
   mysql:
     image: mysql:8.4

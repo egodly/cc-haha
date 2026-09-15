@@ -8,6 +8,7 @@
 - 附件：私有本地存储，鉴权下载
 - 鉴权：JWT + 服务端会话（支持主动注销、到期退出、滑动续期）
 - **多租户**：所有业务数据按租户隔离（EF Core 全局查询过滤器 + 写入自动打标），令牌内含 `tid`；平台管理员可跨租户管理租户
+- **权限地基**：模块 / 权限点 / 角色（租户可自定义，一人可多角色），详见 [../docs/architecture.md](../docs/architecture.md#权限模型)；工单/统计/既有用户管理端点暂沿用老的三档角色判断，新增的 `/api/admin/modules|permissions|roles` 等按权限点校验
 
 ## 多租户
 
@@ -29,7 +30,7 @@ cd src/Intranet.Portal.Api
 # 按需修改 appsettings.Development.json 的连接串
 dotnet run
 # 默认 http://localhost:5080
-# 开发环境自动建表并植入默认管理员：admin / Admin@123（见 Seed:AdminPassword）
+# 启动时自动建表/改表（EF Core 迁移）；开发环境还会自动植入默认管理员：admin / Admin@123（见 Seed:AdminPassword）
 # OpenAPI 文档： http://localhost:5080/openapi/v1.json
 ```
 
@@ -47,6 +48,7 @@ dotnet run
 | `Auth:AllowDevWeChatOpenId` | 允许开发环境直接用 openId 登录（生产关闭） |
 | `Cors:Origins` | 允许的前端来源白名单（留空开发放开） |
 | `Seed:AdminPassword` | 首次启动创建的管理员初始密码 |
+| `Seed:RunOnStartup` | 是否在非开发环境启动时植入/回填数据（默认租户、管理员、部门、RBAC 目录与角色回填）。开发环境恒为 true，此项只影响其他环境 |
 
 ## 目录
 
@@ -54,19 +56,24 @@ dotnet run
 src/Intranet.Portal.Api/
   Domain/            实体与枚举
   Infrastructure/
-    Data/            EF Core DbContext、初始化/种子
+    Data/            EF Core DbContext、迁移、初始化/种子、RBAC 目录与种子
     Storage/         私有文件存储抽象与本地实现
     Sessions/        Redis/内存临时存储、二维码登录、会话
   Auth/              JWT、当前用户
   Contracts/         请求/响应 DTO
-  Services/          工单业务（状态机、权限范围、映射）
+  Services/          工单业务（状态机、权限范围、映射）、权限判定（IPermissionService）
   Features/          Minimal API 端点分组
+  Migrations/        EF Core 迁移脚本（`dotnet ef migrations add <Name>` 生成）
   Program.cs         组合根
 ```
 
+改表结构：改完 `Domain/Entities` 或 `AppDbContext.OnModelCreating` 后，跑
+`dotnet ef migrations add <Name> --output-dir Migrations` 生成迁移脚本（不需要真连数据库，设计期用
+`Infrastructure/Data/DesignTimeDbContextFactory.cs` 构造 DbContext）；应用迁移不用手动跑，
+`Program.cs` 启动时会自动 `db.Database.MigrateAsync()`。
+
 ## 生产化 TODO
 
-- 用 EF Core 迁移替代开发期 `EnsureCreated`：`dotnet ef migrations add Init && dotnet ef database update`
 - 微信 `jscode2session` 换取 openId（当前开发环境用 openId 直登占位）
 - 附件切换到对象存储（实现 `IFileStorage`），并做病毒扫描/类型白名单
 - 通知（站内记录 + 小程序订阅消息）、知识库、Webex 通话数据对接（第二阶段）

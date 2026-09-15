@@ -37,7 +37,7 @@ vim deploy/.env
 
 ## 更新部署
 
-代码有更新后，服务器上拉新代码再跑一次脚本即可（幂等，不会重复建表/建管理员）：
+代码有更新后，服务器上拉新代码再跑一次脚本即可（幂等，不会重复建管理员；有新迁移会自动建/改表）：
 
 ```bash
 cd cc-haha/intranet-portal
@@ -55,7 +55,9 @@ curl http://47.115.173.44/health          # 后端健康检查，经 Nginx 转�
 
 ## 关于建表/初始数据
 
-后端目前还没有 EF Core 迁移，是靠 `EnsureCreated` 建表（`Program.cs` 里的 `DbInitializer`）。开发环境默认自动执行；生产环境由 `deploy/.env` 的 `SEED_RUN_ON_STARTUP` 显式控制，默认 `true` 方便首次部署，逻辑是幂等的（已有数据不会重复创建）。首次确认数据建好后，建议改成 `false` 并 `./deploy/deploy.sh` 重启一次，减少每次启动都跑一遍检查的开销。
+建表/改表现在用 EF Core Migrations，容器每次启动都会自动跑（`db.Database.MigrateAsync()`，幂等，已是最新结构时什么都不做），不受下面的开关影响，不用手动操作。
+
+`deploy/.env` 的 `SEED_RUN_ON_STARTUP` 只控制**要不要植入/回填数据**（默认租户、管理员账号、部门，以及 RBAC 的权限目录/各租户系统角色/用户角色回填）——`Program.cs` 里的 `DbInitializer` + `RbacSeeder`。默认 `true` 方便首次部署，逻辑是幂等的（已有数据不会重复创建）。首次确认数据建好后，建议改成 `false` 并 `./deploy/deploy.sh` 重启一次，减少每次启动都跑一遍检查的开销。
 
 ## 关于 HTTPS / 域名
 

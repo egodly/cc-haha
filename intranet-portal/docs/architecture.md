@@ -64,6 +64,10 @@
 
 ## 权限模型
 
+现状是新老两套并存，正在从前者过渡到后者：
+
+### 老的：写死三档（工单/统计/用户与部门管理端点仍在用，驱动现有电脑端）
+
 | 角色 | 范围 | 额外能力 |
 | --- | --- | --- |
 | 平台管理员 PlatformAdmin | 跨租户 | 创建/停用租户、创建租户首位管理员 |
@@ -71,6 +75,21 @@
 | 处理人员 Handler | 分配给自己的 + 自己提交的 | 状态流转、处理记录、关联重复 |
 | 员工 Employee | 自己提交的 | 补充、回复、确认、重开 |
 
-> 所有可见范围先经租户过滤器隔离，再按上表的角色约束。
+`User.Role` 单选枚举 + `ICurrentUser.IsAdmin/IsHandler` 两个级联布尔值，端点里散落 `if (!me.IsXxx) return Forbid();`。平台管理员是独立的 `IsPlatformAdmin` 标志，跨租户，不属于这套租户内角色体系。
 
-内部处理记录（`IsInternal`）对员工不可见；附件通过鉴权端点下载，未关联工单时仅上传者可见。
+### 新的：模块 / 权限点 / 角色（`Domain/Entities/{Module,Permission,Role,RolePermission,UserRoleAssignment}.cs`）
+
+- **权限点**（`Permission`）：代码里显式引用的常量目录，如 `admin:user:manage`、`ticket:handle`，按模块（`Module`）归组。系统内置，不开放新增/删除。
+- **角色**（`Role`）：租户内可自定义的权限点集合，`ITenantScoped`。每个租户创建时自动植入三个系统角色（`employee`/`handler`/`admin`），权限勾选与上面老的三档完全对齐；系统角色不可删除，但权限勾选、名称可以改。租户管理员也可以另建自定义角色。
+- **用户—角色**：多对多（`UserRoleAssignment`），一个用户可同时拥有多个角色，实际权限＝其名下所有角色权限的并集，由 `IPermissionService.HasAsync/GetAllAsync` 计算。
+- **老新同步**：`Infrastructure/Data/RbacSeeder.SyncLegacyRoleAsync` 在用户创建/改老角色时，自动把对应的系统角色（employee/handler/admin 三选一）同步进新表，升级/降级会互斥切换，不留旧档；不影响另外手动挂的自定义角色。
+- **模块启停**：`TenantModule` 记录某租户对某模块的启用状态，系统模块（ticket/admin/platform/stats）不可关闭，留给后续真正的可选模块用。
+- **管理接口**：`Features/RbacEndpoints.cs`（`/api/admin/modules|permissions|roles`、`/api/admin/users/{id}/roles`、`/api/me/permissions`），是第一批用 `IPermissionService.HasAsync(me.UserId, "admin:role:manage")` 校验而非写死判断的端点。
+
+> 工单/统计/既有的用户与部门管理端点暂未迁移到新权限点校验，行为与之前完全一致（零改动，现有电脑端不受影响）；后续要把散落的 `IsAdmin`/`IsHandler` 换成 `HasPermission()`，是纯粹的机械替换。
+
+所有可见范围先经租户过滤器隔离，再按角色/权限约束。内部处理记录（`IsInternal`）对员工不可见；附件通过鉴权端点下载，未关联工单时仅上传者可见。
+
+## 数据库结构变更
+
+原来靠 `EnsureCreated` 建表（只能从零建，不能给已有库加表/改列）。现已引入 EF Core Migrations（`Migrations/`），`Program.cs` 启动时无条件跑 `db.Database.MigrateAsync()`（幂等，已是最新结构时什么都不做）；`Seed:RunOnStartup` 只控制"要不要植入/回填数据"（默认租户、管理员、RBAC 目录与角色回填），不再控制建表本身。新增/改表结构走 `dotnet ef migrations add <Name>`（设计期用 `DesignTimeDbContextFactory` 构造 DbContext，不需要真连上数据库）。

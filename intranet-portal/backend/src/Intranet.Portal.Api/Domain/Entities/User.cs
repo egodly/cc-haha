@@ -14,6 +14,14 @@ public class User : ITenantScoped
     /// <summary>工号（邀请时预置，可空）。</summary>
     public string? EmployeeNo { get; set; }
 
+    /// <summary>
+    /// 多角色分配（新的权限地基，见 <see cref="Entities.UserRoleAssignment"/>）。
+    /// 与下面的 <see cref="Role"/> 并存：Role 是老的写死三档，驱动现有前端未改动前的既有行为；
+    /// RoleAssignments 是新的、可自定义、可多选的角色，驱动新增的 RBAC 管理接口。
+    /// 迁移时会把每个用户按旧 Role 反向种一条对应的角色分配，两边初始保持一致。
+    /// </summary>
+    public ICollection<UserRoleAssignment> RoleAssignments { get; set; } = new List<UserRoleAssignment>();
+
     public string Name { get; set; } = string.Empty;
 
     public string? Email { get; set; }

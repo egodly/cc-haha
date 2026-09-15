@@ -44,6 +44,7 @@ builder.Services.AddScoped<QrLoginService>();
 builder.Services.AddScoped<AuthSessionStore>();
 builder.Services.AddScoped<TicketService>();
 builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
+builder.Services.AddScoped<IPermissionService, PermissionService>();
 
 // ---------- 鉴权 ----------
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
@@ -108,12 +109,22 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();               // GET /openapi/v1.json
 }
 
-// 开发环境自动建表植入；生产环境目前还没有 EF Core 迁移，
-// 需要首次部署建表/植入默认租户时，可用 Seed:RunOnStartup=true 显式开启（幂等，可反复执行）。
+// 建表/改表始终跑（EF Core 迁移，幂等：已是最新结构时什么都不做）。
+using (var migrateScope = app.Services.CreateScope())
+{
+    await migrateScope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
+
+// 数据种子（默认租户/管理员/部门 + RBAC 目录、各租户系统角色、用户角色回填）：
+// 开发环境自动跑；生产环境需要时用 Seed:RunOnStartup=true 显式开启（幂等，可反复执行）。
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Seed:RunOnStartup"))
 {
-    await DbInitializer.InitializeAsync(app.Services, app.Configuration,
-        app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DbInit"));
+    var loggerFactory = app.Services.GetRequiredService<ILoggerFactory>();
+    await DbInitializer.InitializeAsync(app.Services, app.Configuration, loggerFactory.CreateLogger("DbInit"));
+
+    using var rbacScope = app.Services.CreateScope();
+    await RbacSeeder.RunAsync(rbacScope.ServiceProvider.GetRequiredService<AppDbContext>(),
+        loggerFactory.CreateLogger("RbacSeed"));
 }
 
 app.UseAuthentication();
@@ -128,5 +139,6 @@ app.MapTicketEndpoints();
 app.MapAttachmentEndpoints();
 app.MapAdminEndpoints();
 app.MapStatsEndpoints();
+app.MapRbacEndpoints();
 
 app.Run();

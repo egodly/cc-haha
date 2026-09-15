@@ -32,6 +32,9 @@ public static class PlatformEndpoints
             db.Tenants.Add(tenant);
             await db.SaveChangesAsync(ct);
 
+            // 新租户先种好三个系统角色（员工/处理人员/管理员），下面创建的首位管理员才有角色可挂
+            await RbacSeeder.EnsureTenantRolesAsync(db, tenant.Id, ct);
+
             var admin = new User
             {
                 TenantId = tenant.Id,
@@ -43,6 +46,8 @@ public static class PlatformEndpoints
                 BoundAt = DateTimeOffset.UtcNow,
             };
             db.Users.Add(admin);
+            await db.SaveChangesAsync(ct);
+            await RbacSeeder.SyncLegacyRoleAsync(db, admin, ct);
             await db.SaveChangesAsync(ct);
 
             return Results.Created($"/api/platform/tenants/{tenant.Id}",

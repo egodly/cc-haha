@@ -100,6 +100,8 @@ public static class AuthEndpoints
             };
             db.Users.Add(user);
             await db.SaveChangesAsync(ct);
+            await RbacSeeder.SyncLegacyRoleAsync(db, user, ct);
+            await db.SaveChangesAsync(ct);
             return Results.Accepted($"/api/admin/users/{user.Id}", new { user.Id, message = "已提交，等待管理员审核" });
         }).AllowAnonymous();
 
